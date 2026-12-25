@@ -37,6 +37,8 @@ The installer is unsigned. With Smart App Control on, Windows asks a cloud servi
 program and may block it. On the PC this was set up on:
 
 - a locally packaged `PersonalRecorder.exe` was allowed to run;
+- the installer built on GitHub (tag `personal-2.0.0-1`) was blocked, and installed normally once
+  Smart App Control was turned off;
 - MSYS2's `cc1.exe` was blocked, so FFmpeg cannot be compiled there.
 
 The verdict can differ for every new build. If one is blocked, the choices are to sign the installer
@@ -52,3 +54,6 @@ Both use a throwaway profile and list every remote host the app contacts; the ex
 `tour` opens Home and each settings page. `run` covers the screen with a test pattern for about 17
 seconds, records it, waits for automatic zooms and exports an MP4. Set `E2E_OFFLINE=1` to block remote
 hosts as well.
+
+The installed 2.0.0 build passed `run` with `E2E_OFFLINE=1`: recording, automatic zoom and a 1080p MP4
+export, with no remote hosts. Microphone, system audio and webcam recording are not covered by it.
