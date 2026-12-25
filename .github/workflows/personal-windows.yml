@@ -1,0 +1,82 @@
+name: Personal Windows installer
+
+# Builds the personal edition from source on a clean Windows machine. Uses no secrets and publishes
+# nothing; the installer is attached to the run. Start it by pushing a tag such as personal-2.0.0-1.
+on:
+  push:
+    tags: ["personal-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: npm ci --ignore-scripts
+
+      - name: Set up the FFmpeg compiler
+        uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            diffutils
+            perl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Install Electron
+        run: node node_modules/electron/install.js
+
+      - name: Build native helpers, app and installer
+        env:
+          RECORDLY_MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: npm run personal:dist
+
+      - name: Check packaged binaries and licence notices
+        env:
+          RECORDLY_RELEASE_DIR: release/personal
+          PACKAGED_SMOKE_EXECUTABLE: PersonalRecorder.exe
+        run: npm run smoke:packaged-binaries
+
+      - name: Install it and open the installed app
+        shell: pwsh
+        run: |
+          $setup = Get-Item release/personal/PersonalRecorder-Setup-*.exe
+          $target = Join-Path $env:RUNNER_TEMP 'installed'
+          Start-Process $setup.FullName -ArgumentList '/S', "/D=$target" -Wait
+          node scripts/personal/e2e/tour.mjs "$target\PersonalRecorder.exe" "$env:RUNNER_TEMP\tour"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Archive the corresponding FFmpeg source
+        run: tar -a -cf release/personal/ffmpeg-source.zip -C node_modules/ffmpeg-static ffmpeg.exe.sources
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PersonalRecorder-windows-x64
+          path: |
+            release/personal/*.exe
+            release/personal/ffmpeg-source.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-screenshots
+          path: ${{ runner.temp }}/tour/*.png
+          if-no-files-found: ignore

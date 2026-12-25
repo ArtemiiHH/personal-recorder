@@ -115,6 +115,8 @@ function assertPackagedAppExecutable(unpackedRoot) {
 					path.join(appDir, `${productName}.exe`),
 					path.join(appDir, `${packageName}.exe`),
 					path.join(appDir, "Recordly.exe"),
+					// Forks may ship their own executable name.
+					path.join(appDir, process.env.PACKAGED_SMOKE_EXECUTABLE || "Recordly.exe"),
 				]
 			: [
 					path.join(appDir, packageName),

@@ -22,6 +22,8 @@ const script = (file, ...args) => [process.execPath, path.join(root, "scripts", 
 const steps = {
 	helpers: [
 		[process.execPath, "services/recordly-mcp/build.mjs", ".tmp/recordly-mcp", "--universal"],
+		// Packaging requires an FFmpeg built from pinned source, not the development binary.
+		script("install-pinned-ffmpeg.mjs"),
 		script("build-whisper-runtime.mjs"),
 		script("build-windows-capture.mjs"),
 		script("build-windows-gpu-export.mjs"),
