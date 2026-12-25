@@ -10,6 +10,7 @@
 	"include": [
 		"vite.config.ts",
 		"scripts/electronDevProcessLifecycle.ts",
-		"scripts/electronDevRuntime.ts"
+		"scripts/electronDevRuntime.ts",
+		"scripts/personal/edition.ts"
 	]
 }

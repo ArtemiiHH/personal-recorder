@@ -1,12 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 export default async function ({ ed, outDir, ps, until, sleep, log, app }) {
-	await ed.getByRole("button", { name: "Publish" }).first().click();
+	// Upstream says "Publish"; the personal edition says "Export" and has no destination choice.
+	const publish = ed.getByRole("button", { name: "Publish", exact: true });
+	const upstream = (await publish.count()) > 0;
+	await (upstream ? publish : ed.getByRole("button", { name: "Export", exact: true }))
+		.first()
+		.click();
 	await sleep(800);
 	await ed.screenshot({ path: path.join(outDir, "publish-menu.png") });
 	const target = path.join(outDir, "export.mp4");
 	fs.rmSync(target, { force: true });
-	await ed.getByRole("row", { name: "Save to device" }).click({ timeout: 5000 });
+	if (upstream) await ed.getByRole("row", { name: "Save to device" }).click({ timeout: 5000 });
 	await sleep(700);
 	await ed.screenshot({ path: path.join(outDir, "save-panel.png") });
 	const t = Date.now();

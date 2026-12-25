@@ -1,10 +1,13 @@
 // Usage: node scripts/personal/e2e/run.mjs <absolute exe path> <absolute output dir> [app args, e.g. "."]
 // Windows only. Drives record -> editor -> MP4 export through the real UI in a throwaway profile.
 // Covers the screen with a test pattern and moves the mouse for about 17 seconds.
+// Lists every remote host the app contacts in network.json. E2E_OFFLINE=1 also blocks remote hosts in
+// Chromium's network stack, which covers all windows and Electron's net module.
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
+
 const [exe, outDir, ...appArgs] = process.argv.slice(2);
 const require = createRequire(import.meta.url);
 const { chromium } = require("@playwright/test");
@@ -28,6 +31,10 @@ const app = spawn(
 		"--lang=en",
 		"--remote-debugging-address=127.0.0.1",
 		"--remote-debugging-port=0",
+		`--log-net-log=${path.join(outDir, "netlog.json")}`,
+		...(process.env.E2E_OFFLINE === "1"
+			? ["--proxy-server=127.0.0.1:9", "--proxy-bypass-list=127.0.0.1;localhost"]
+			: []),
 	],
 	{
 		env: { ...process.env, RECORDLY_DISABLE_AUTO_UPDATES: "1" },
@@ -51,6 +58,10 @@ const ps = (file, ...a) =>
 		],
 		{ stdio: "inherit" },
 	);
+// The net log misses Node's own sockets, so also sample the process tree's TCP connections.
+const sockets = path.join(outDir, "sockets.txt");
+fs.rmSync(sockets, { force: true });
+const sampler = ps("sockets.ps1", "-RootPid", String(app.pid), "-Out", sockets);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn, ms = 30000) {
 	const end = Date.now() + ms;
@@ -160,11 +171,24 @@ try {
 		console.log(p.url());
 		await p
 			.screenshot({ path: path.join(outDir, `fail-${i}.png`), timeout: 4000 })
-			.catch(() => {});
+			.catch(() => undefined);
 	}
 } finally {
-	await Promise.race([browser?.close().catch(() => {}), sleep(1500)]);
+	await Promise.race([browser?.close().catch(() => undefined), sleep(1500)]);
 	app.kill();
-	await sleep(500);
+	await sleep(1500);
+	sampler.kill();
+	const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "");
+	const requested = lines(path.join(outDir, "netlog.json")).match(
+		/(?<="url":")(?:https?|wss?):\/\/[^/"]+/g,
+	);
+	const network = {
+		requested: [...new Set(requested ?? [])].filter(
+			(url) => !/\/\/(127\.0\.0\.1|localhost)(:|$)/.test(url),
+		),
+		connected: [...new Set(lines(sockets).split(/\r?\n/).filter(Boolean))],
+	};
+	fs.writeFileSync(path.join(outDir, "network.json"), JSON.stringify(network, null, 1));
+	log("remote network:", JSON.stringify(network));
 	process.exit(code);
 }

@@ -13,6 +13,7 @@ import {
 	type ElectronDevQueue,
 } from "./scripts/electronDevProcessLifecycle";
 import { getElectronDevArgs, prepareElectronDevRuntime } from "./scripts/electronDevRuntime";
+import { editionPlugins } from "./scripts/personal/edition";
 
 function rendererContentSecurityPolicy(mode: string): Plugin {
 	const env = loadEnv(mode, __dirname, "VITE_");
@@ -165,6 +166,7 @@ export default defineConfig(({ command, mode }) => {
 			...(process.env.RECORDLY_UI_TEST_RUN === "1" ? { hmr: false, watch: null } : {}),
 		},
 		plugins: [
+			...editionPlugins("renderer"),
 			react(),
 			rendererContentSecurityPolicy(mode),
 			...(mode === "ui" || process.env.RECORDLY_RENDERER_ONLY === "1"
@@ -228,6 +230,7 @@ export default defineConfig(({ command, mode }) => {
 										},
 									},
 									plugins: [
+										...editionPlugins("main"),
 										electronMainCjsOutputPlugin(),
 										electronMainCjsGuardPlugin(),
 									],
