@@ -16,7 +16,7 @@ module.exports = function personalConfiguration() {
 		copyright: "Modified build of Recordly by its contributors. GNU AGPL-3.0.",
 		extraMetadata: {
 			// Becomes the publisher name Windows shows; credit to upstream is in copyright and About.
-			author: identity.productName,
+			author: { name: identity.productName },
 			name: identity.packageName,
 			productName: identity.productName,
 			description: `${identity.productName}, an independent modified build of Recordly`,
